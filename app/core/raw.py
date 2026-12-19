@@ -1,6 +1,7 @@
+from collections import defaultdict
 from typing import Any, Iterable, Optional
 
-import orjson
+import meteorjson
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -149,6 +150,7 @@ from ..schemas.raw import (
     MstQuestDateRange,
     MstQuestReleaseOverwrite,
     MstShop,
+    MstShopGroup,
     MstShopRelease,
     MstShopScript,
     MstSpot,
@@ -603,14 +605,14 @@ async def get_servant_entity(
     }
     for limit in mstSvtLimit:
         try:
-            strParam = orjson.loads(limit.strParam)
+            strParam = meteorjson.loads(limit.strParam)
             for field_name in (
                 "changeGraphCommonReleaseId",
                 "changeIconCommonReleaseId",
             ):
                 if field_name in strParam:
                     common_release_ids.add(strParam[field_name])
-        except orjson.JSONDecodeError:  # pragma: no cover
+        except meteorjson.JSONDecodeError:  # pragma: no cover
             pass
     if mstSvtAdd and "overwriteClassImageId" in mstSvtAdd.script:
         overwrite_infos: list[list[int]] = mstSvtAdd.script["overwriteClassImageId"]
@@ -1602,13 +1604,15 @@ async def get_all_bgm_entities(
 async def get_shop_entities(
     conn: AsyncConnection, shops: list[MstShop]
 ) -> list[ShopEntity]:
-    shop_scripts = await fetch.get_all_multiple(
-        conn, MstShopScript, [shop.id for shop in shops]
-    )
+    shop_ids = [shop.id for shop in shops]
+    shop_groups = await fetch.get_all_multiple(conn, MstShopGroup, shop_ids)
+    shop_group_map: dict[int, list[MstShopGroup]] = defaultdict(list)
+    for group in shop_groups:
+        shop_group_map[group.shopId].append(group)
+
+    shop_scripts = await fetch.get_all_multiple(conn, MstShopScript, shop_ids)
     shop_script_map = {script.shopId: script for script in shop_scripts}
-    shop_releases = await fetch.get_all_multiple(
-        conn, MstShopRelease, [shop.id for shop in shops]
-    )
+    shop_releases = await fetch.get_all_multiple(conn, MstShopRelease, shop_ids)
 
     item_ids = {get_shop_cost_item_id(shop) for shop in shops}
     common_consume_ids = {
@@ -1678,6 +1682,7 @@ async def get_shop_entities(
         entities.append(
             ShopEntity(
                 mstShop=shop,
+                mstShopGroup=shop_group_map.get(shop.id, []),
                 mstSetItem=set_items,
                 mstShopRelease=[
                     release for release in shop_releases if release.shopId == shop.id

@@ -1,7 +1,9 @@
 from pathlib import Path
 
 import pytest
-from httpx import AsyncClient
+import uvicorn
+from asgi_lifespan import LifespanManager
+from httpx import ASGITransport, AsyncClient
 
 from app.config import Settings
 from app.main import app
@@ -11,12 +13,22 @@ settings = Settings()
 
 
 @pytest.mark.asyncio
+async def test_stale_uvicorn_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(uvicorn, "__version__", "0.40.0")
+    with pytest.raises(RuntimeError, match="Restart the Gunicorn master"):
+        async with LifespanManager(app):
+            pytest.fail("A worker with a stale Uvicorn config accepted startup")
+
+
+@pytest.mark.asyncio
 class TestMain:
     async def test_home_redirect(self) -> None:
-        async with AsyncClient(app=app, base_url="http://test") as ac:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as ac:
             response = await ac.get("/", follow_redirects=False)
         assert response.status_code == 307
-        assert response.headers["Location"] == "/rapidoc"
+        assert response.headers["Location"] == "/docs"
 
     async def test_openapi_gen(self, client: AsyncClient) -> None:
         response = await client.get(str(app.openapi_url))

@@ -3,9 +3,9 @@ import asyncio
 import platform
 
 import aiofiles
-import orjson
+import meteorjson
 from asgi_lifespan import LifespanManager
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 
 from app.main import app
 
@@ -25,7 +25,7 @@ async def save_test_data(
         if "quest" in query and endpoint == "nice" and len(query.split("/")) == 4:
             quest_phase_data = response.json()
             cleared_drop_data = clear_drop_data(quest_phase_data)
-            await fp.write(orjson.dumps(cleared_drop_data))
+            await fp.write(meteorjson.dumps(cleared_drop_data))
         else:
             await fp.write(response.content)
 
@@ -42,7 +42,7 @@ async def main(
 
     async with (
         LifespanManager(app, startup_timeout=60),
-        AsyncClient(app=app, base_url="http://test") as ac,
+        AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac,
     ):
         for to_download, query_data, endpoint, folder in (
             (get_raw, test_raw_data, "raw", "test_data_raw"),
