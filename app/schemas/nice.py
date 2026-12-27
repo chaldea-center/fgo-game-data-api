@@ -753,6 +753,11 @@ class BaseVals(BaseModel):
     TypeIndividualityEachFunc: list[list[int]] | None = None
     NotRemoveOnShift: int | None = None
     ExecuteForEachTargetFuncExecution: int | None = None
+    TriggeredTargetNpRange: str | None = None
+    TriggeredStarRange: str | None = None
+    CheckSelectedNpRange: str | None = None
+    TriggeredTargetNpTurnRange: str | None = None
+    CheckSelectedNpTurnRange: str | None = None
 
     # These are not DataVals but guesses from SkillLvEntity and EventDropUpValInfo
     Individuality: Optional[int] = None
@@ -3130,6 +3135,12 @@ class NiceQuestPhaseFixedMasterEquip(BaseModelORJson):
     defaultLv: int | None = None
 
 
+class NiceQuestPhaseOverwriteLimitCount(BaseModelORJson):
+    svtId: int
+    limitCount: int
+    iconId: int | None = None
+
+
 class NiceQuestPhaseExtraDetail(BaseModelORJson):
     questSelect: list[int] | None = None
     phaseRouteSelect: int | None = None
@@ -3140,6 +3151,7 @@ class NiceQuestPhaseExtraDetail(BaseModelORJson):
     aiMultiNpc: list[NiceQuestPhaseAiNpc] | None = None
     overwriteEquipSkills: NiceQuestPhaseOverwriteEquipSkills | None = None
     addEquipSkills: NiceQuestPhaseOverwriteEquipSkills | None = None
+    overwriteSvtLimitCounts: list[NiceQuestPhaseOverwriteLimitCount] | None = None
     waveSetup: int | None = None  # U Olga Marie Quest
     interruptibleQuest: int | None = None
     masterImageId: int | None = None
